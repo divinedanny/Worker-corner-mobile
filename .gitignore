@@ -1,0 +1,50 @@
+# React Native
+node_modules/
+ios/Pods/
+ios/build/
+android/app/build/
+android/build/
+*.iml
+.gradle/
+local.properties
+
+# Metro
+.metro-health-check*
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Testing
+coverage/
+*.jks
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+fastlane/sign
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Bundle artifacts
+*.jsbundle
+*.apk
+*.aab
+*.ipa
+*.xcarchive
+
+# Temporary files
+*.tmp
+*.temp

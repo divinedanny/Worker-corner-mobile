@@ -1,0 +1,6 @@
+Initial release of WorkersCorner:
+- Find and book skilled workers near you
+- Real-time location tracking
+- Secure in-app payments
+- Chat with service providers
+- Verified professional network

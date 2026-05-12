@@ -1,0 +1,36 @@
+# Google Play Review Information
+review:
+  contact_email: review@workerscorner.com
+  contact_phone: +263 77 123 4567
+
+  # Demo account for Google Play reviewers
+  demo:
+    username: demo@workerscorner.com
+    password: Demo1234!
+
+  # Review notes for Google Play team
+  notes: >
+    WorkersCorner is a platform connecting customers with verified skilled workers.
+
+    KEY FEATURES:
+    - Location-based worker search with map view
+    - Real-time worker tracking during bookings
+    - Secure Stripe payment processing with escrow
+    - In-app chat between customers and workers
+    - Document vetting for all service providers
+
+    PERMISSIONS EXPLANATION:
+    - Location: Required for finding nearby workers and tracking arrival
+    - Camera: Required for document uploads and profile photos
+    - Storage: Required for saving/uploading documents
+    - Notifications: Required for booking status updates and chat messages
+
+    DEMO ACCOUNTS:
+    - Customer: demo@workerscorner.com / Demo1234!
+    - Worker: worker@workerscorner.com / Demo1234!
+
+    PAYMENTS: Stripe test card 4242 4242 4242 4242
+
+    DEEP LINKING: workerscorner:// (custom scheme) and https://workerscorner.com (universal links)
+
+    CONTACT: review@workerscorner.com

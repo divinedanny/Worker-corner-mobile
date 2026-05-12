@@ -1,0 +1,19 @@
+Thank you for reviewing WorkersCorner!
+
+Our app connects customers with verified skilled workers across three tiers (Primary: domestic, Secondary: professional, Tertiary: executive). Key features include location-based search, real-time chat, secure Stripe payments with escrow, and live worker tracking.
+
+DEMO ACCOUNTS:
+- Customer: demo@workerscorner.com / Demo1234!
+- Worker: worker@workerscorner.com / Demo1234!
+
+LOCATION TRACKING: The app requests location permission for:
+1. Finding nearby service providers on the map
+2. Tracking worker arrival during active bookings
+
+PAYMENTS: We use Stripe for secure payment processing. Test card: 4242 4242 4242 4242
+
+NOTIFICATIONS: Push notifications are sent for booking status updates and chat messages.
+
+DEEP LINKING: Test with workerscorner://home, workerscorner://service/123, workerscorner://booking/456
+
+Please contact us at review@workerscorner.com with any questions.

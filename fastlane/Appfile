@@ -1,0 +1,12 @@
+# WorkersCorner - Appfile
+# Shared configuration for both iOS and Android
+
+# iOS
+app_identifier("com.workerscorner")
+apple_id("developers@workerscorner.com")
+itc_team_id("12345678")
+team_id("ABCDEFGHIJ")
+
+# Android
+json_key_file(ENV['GOOGLE_PLAY_JSON_KEY'] || "fastlane/google-play-key.json")
+package_name("com.workerscorner")

@@ -1,0 +1,369 @@
+# WorkersCorner - Fastfile
+# CI/CD automation for iOS and Android app store deployment
+# Sprint 6: App store preparation
+
+# ============================
+# iOS Lanes
+# ============================
+
+platform :ios do
+  before_all do
+    setup_ci if ENV['CI']
+    cocoapods(
+      podfile: './ios/Podfile',
+      use_bundle_exec: true,
+    ) unless ENV['SKIP_POD_INSTALL']
+  end
+
+  desc 'Run iOS unit tests'
+  lane :test do
+    scan(
+      workspace: 'ios/WorkersCorner.xcworkspace',
+      scheme: 'WorkersCorner',
+      clean: true,
+      code_coverage: true,
+      output_types: 'html,junit',
+      output_directory: 'fastlane/test_output/ios',
+    )
+  end
+
+  desc 'Build iOS beta and upload to TestFlight'
+  lane :beta do
+    increment_build_number(
+      xcodeproj: 'ios/WorkersCorner.xcodeproj',
+      build_number: latest_testflight_build_number(
+        api_key: app_store_connect_api_key,
+        app_identifier: 'com.workerscorner',
+        initial_build_number: 0,
+      ) + 1,
+    )
+
+    match(
+      type: 'appstore',
+      app_identifier: 'com.workerscorner',
+      readonly: is_ci,
+    )
+
+    build_app(
+      workspace: 'ios/WorkersCorner.xcworkspace',
+      scheme: 'WorkersCorner',
+      configuration: 'Release',
+      export_method: 'app-store',
+      export_options: {
+        provisioningProfiles: {
+          'com.workerscorner' => 'match AppStore com.workerscorner',
+        },
+        uploadBitcode: false,
+        uploadSymbols: true,
+        compileBitcode: true,
+      },
+      output_directory: 'fastlane/builds/ios',
+    )
+
+    upload_to_testflight(
+      api_key: app_store_connect_api_key,
+      skip_waiting_for_build_processing: true,
+      notify_external_testers: false,
+      expire_previous_builds: false,
+    )
+
+    # Notify team
+    slack(
+      message: 'WorkersCorner iOS Beta uploaded to TestFlight',
+      channel: '#mobile-releases',
+      payload: {
+        'Build Number' => lane_context[SharedValues::BUILD_NUMBER],
+        'Version' => get_version_number(xcodeproj: 'ios/WorkersCorner.xcodeproj'),
+      },
+      default_payloads: [:git_branch, :last_git_commit_message],
+    )
+  end
+
+  desc 'Build iOS release and submit to App Store'
+  lane :release do
+    increment_build_number(
+      xcodeproj: 'ios/WorkersCorner.xcodeproj',
+      build_number: latest_app_store_build_number(
+        api_key: app_store_connect_api_key,
+        app_identifier: 'com.workerscorner',
+      ) + 1,
+    )
+
+    match(
+      type: 'appstore',
+      app_identifier: 'com.workerscorner',
+      readonly: is_ci,
+    )
+
+    build_app(
+      workspace: 'ios/WorkersCorner.xcworkspace',
+      scheme: 'WorkersCorner',
+      configuration: 'Release',
+      export_method: 'app-store',
+      export_options: {
+        provisioningProfiles: {
+          'com.workerscorner' => 'match AppStore com.workerscorner',
+        },
+        uploadBitcode: false,
+        uploadSymbols: true,
+        compileBitcode: true,
+      },
+      output_directory: 'fastlane/builds/ios',
+    )
+
+    upload_to_app_store(
+      api_key: app_store_connect_api_key,
+      force: true,
+      skip_metadata: false,
+      skip_screenshots: false,
+      skip_app_version_update: false,
+      submit_for_review: false,
+      automatic_release: false,
+      precheck_include_in_app_purchases: false,
+      submission_information: {
+        add_id_info_uses_idfa: false,
+        add_id_info_serves_ads: false,
+        add_id_info_tracks_action: false,
+        add_id_info_tracks_install: false,
+        add_id_info_limits_tracking: true,
+        content_rights_has_rights: true,
+        content_rights_contains_third_party_content: false,
+        export_compliance_platform: 'ios',
+        export_compliance_compliance_required: false,
+        export_compliance_encryption_updated: false,
+        export_compliance_app_type: nil,
+        export_compliance_uses_encryption: false,
+        export_compliance_is_exempt: true,
+        export_compliance_contains_third_party_cryptography: false,
+        export_compliance_contains_proprietary_cryptography: false,
+        export_compliance_available_on_french_store: true,
+      },
+    )
+
+    slack(
+      message: 'WorkersCorner iOS submitted to App Store Review',
+      channel: '#mobile-releases',
+      payload: {
+        'Version' => get_version_number(xcodeproj: 'ios/WorkersCorner.xcodeproj'),
+        'Build' => lane_context[SharedValues::BUILD_NUMBER],
+      },
+    )
+  end
+
+  desc 'Sync iOS screenshots and metadata'
+  lane :sync_metadata do
+    deliver(
+      api_key: app_store_connect_api_key,
+      force: true,
+      skip_binary_upload: true,
+      skip_metadata: false,
+      skip_screenshots: false,
+      overwrite_screenshots: true,
+      metadata_path: 'fastlane/metadata/ios',
+      screenshots_path: 'fastlane/metadata/ios/screenshots',
+    )
+  end
+end
+
+# ============================
+# Android Lanes
+# ============================
+
+platform :android do
+  before_all do
+    setup_ci if ENV['CI']
+  end
+
+  desc 'Run Android unit tests'
+  lane :test do
+    gradle(
+      task: 'test',
+      project_dir: 'android/',
+      properties: {
+        'android.useAndroidX' => true,
+        'android.enableJetifier' => true,
+      },
+    )
+  end
+
+  desc 'Build Android bundle and upload to Play Store Beta'
+  lane :beta do
+    increment_version_code(
+      gradle_file_path: 'android/app/build.gradle',
+      version_code: google_play_track_version_codes(
+        track: 'beta',
+        package_name: 'com.workerscorner',
+        json_key: ENV['GOOGLE_PLAY_JSON_KEY'],
+      ).first.to_i + 1,
+    )
+
+    gradle(
+      task: 'bundle',
+      build_type: 'Release',
+      project_dir: 'android/',
+      print_command: false,
+      properties: {
+        'android.useAndroidX' => true,
+        'android.enableJetifier' => true,
+        'org.gradle.jvmargs' => '-Xmx4096m',
+        'org.gradle.daemon' => true,
+      },
+      flags: '--no-daemon',
+    )
+
+    upload_to_play_store(
+      track: 'beta',
+      package_name: 'com.workerscorner',
+      json_key: ENV['GOOGLE_PLAY_JSON_KEY'],
+      aab: 'android/app/build/outputs/bundle/release/app-release.aab',
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: false,
+      skip_upload_apk: true,
+    )
+
+    slack(
+      message: 'WorkersCorner Android Beta uploaded to Play Store',
+      channel: '#mobile-releases',
+      payload: {
+        'Version Code' => lane_context[SharedValues::VERSION_CODE],
+        'Version Name' => android_get_version_name(gradle_file: 'android/app/build.gradle'),
+      },
+    )
+  end
+
+  desc 'Build Android bundle and release to production'
+  lane :release do
+    # Increment version code
+    increment_version_code(
+      gradle_file_path: 'android/app/build.gradle',
+      version_code: google_play_track_version_codes(
+        track: 'production',
+        package_name: 'com.workerscorner',
+        json_key: ENV['GOOGLE_PLAY_JSON_KEY'],
+      ).first.to_i + 1,
+    )
+
+    # Build release AAB
+    gradle(
+      task: 'bundle',
+      build_type: 'Release',
+      project_dir: 'android/',
+      print_command: false,
+      properties: {
+        'android.useAndroidX' => true,
+        'android.enableJetifier' => true,
+        'org.gradle.jvmargs' => '-Xmx4096m',
+        'org.gradle.daemon' => true,
+      },
+      flags: '--no-daemon',
+    )
+
+    # Upload to Play Store Production
+    upload_to_play_store(
+      track: 'production',
+      package_name: 'com.workerscorner',
+      json_key: ENV['GOOGLE_PLAY_JSON_KEY'],
+      aab: 'android/app/build/outputs/bundle/release/app-release.aab',
+      skip_upload_metadata: false,
+      skip_upload_images: false,
+      skip_upload_screenshots: false,
+      skip_upload_changelogs: false,
+      skip_upload_apk: true,
+    )
+
+    # Promote from beta if staged rollout
+    # upload_to_play_store(
+    #   track: 'beta',
+    #   track_promote_to: 'production',
+    #   package_name: 'com.workerscorner',
+    #   json_key: ENV['GOOGLE_PLAY_JSON_KEY'],
+    # )
+
+    slack(
+      message: 'WorkersCorner Android released to Production',
+      channel: '#mobile-releases',
+      payload: {
+        'Version Code' => lane_context[SharedValues::VERSION_CODE],
+        'Version Name' => android_get_version_name(gradle_file: 'android/app/build.gradle'),
+      },
+    )
+  end
+
+  desc 'Build debug APK for testing'
+  lane :debug do
+    gradle(
+      task: 'assemble',
+      build_type: 'Debug',
+      project_dir: 'android/',
+      properties: {
+        'android.useAndroidX' => true,
+        'android.enableJetifier' => true,
+      },
+    )
+  end
+
+  desc 'Run lint checks'
+  lane :lint do
+    gradle(
+      task: 'lint',
+      project_dir: 'android/',
+    )
+  end
+end
+
+# ============================
+# Shared Lanes
+# ============================
+
+desc 'Bump version across both platforms'
+lane :bump_version do |options|
+  new_version = options[:version] || UI.input('Enter new version (e.g., 1.1.0):')
+
+  # iOS
+  increment_version_number(
+    xcodeproj: 'ios/WorkersCorner.xcodeproj',
+    version_number: new_version,
+  )
+
+  # Android
+  increment_version_name(
+    gradle_file_path: 'android/app/build.gradle',
+    version_name: new_version,
+  )
+
+  UI.success("Version bumped to #{new_version}")
+end
+
+desc 'Create release branch and tags'
+lane :create_release do |options|
+  version = options[:version] || get_version_number(xcodeproj: 'ios/WorkersCorner.xcodeproj')
+  branch_name = "release/#{version}"
+
+  sh("git checkout -b #{branch_name}")
+  sh("git add -A")
+  sh("git commit -m 'Release #{version}'")
+  sh("git tag -a '#{version}' -m 'Version #{version}'")
+  sh("git push origin #{branch_name} --tags")
+
+  UI.success("Release #{version} created on branch #{branch_name}")
+end
+
+# ============================
+# Helper Methods
+# ============================
+
+def app_store_connect_api_key
+  @api_key ||= app_store_connect_api_key(
+    key_id: ENV['APP_STORE_KEY_ID'],
+    issuer_id: ENV['APP_STORE_ISSUER_ID'],
+    key_content: ENV['APP_STORE_KEY_CONTENT'],
+    is_key_content_base64: true,
+    in_house: false,
+  )
+end
+
+def is_ci
+  !ENV['CI'].nil?
+end

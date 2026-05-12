@@ -1,0 +1,8 @@
+# WorkersCorner - Matchfile
+# Code signing certificate management
+
+git_url("git@github.com:workerscorner/ios-certificates.git")
+storage_mode("git")
+type("appstore")
+app_identifier("com.workerscorner")
+username("developers@workerscorner.com")
